@@ -71,9 +71,14 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t api-commerce:ci .
-      - name: L'image démarre et répond sur /health
+      - name: MongoDB démarre en replica set
+        run: docker compose up -d --wait mongo
+      - name: L'image démarre, se connecte à MongoDB et répond sur /health
         run: |
-          docker run -d --name api -p 3000:3000 api-commerce:ci
+          docker run -d --name api --network host \
+            -e MONGO_URI="mongodb://127.0.0.1:27017/ci?replicaSet=rs0" \
+            -e JWT_SECRET="$(openssl rand -hex 32)" \
+            api-commerce:ci
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/health \
             || { docker logs api; exit 1; }
 
