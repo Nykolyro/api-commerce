@@ -28,8 +28,4 @@ On ne pousse jamais directement sur `main` :
 - **Pull request** : format, lint, types, tests, build, audit npm, recherche de secrets (Gitleaks), analyse statique (Semgrep) et démarrage de l'image Docker.
 - **Fusion sur `main`** : mêmes contrôles, puis publication de l'image sur `ghcr.io/nykolyro/api-commerce`.
 
-La règle de protection de `main` est décrite dans `.github/rulesets/main.json`. Pour la créer sur GitHub :
-
-```sh
-gh api -X POST repos/Nykolyro/api-commerce/rulesets --input .github/rulesets/main.json
-```
+La règle de protection de `main` est active sur GitHub. `.github/rulesets/main.json` en garde une copie versionnée : modifier ce fichier ne change pas la règle sur GitHub.
