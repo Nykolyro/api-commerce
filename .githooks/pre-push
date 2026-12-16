@@ -1,0 +1,8 @@
+#!/bin/sh
+# Garde-fou local : refuse tout push direct sur main.
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Push direct sur main interdit : créez une branche puis une pull request." >&2
+    exit 1
+  fi
+done

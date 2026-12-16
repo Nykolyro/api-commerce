@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Secrets : seul .env.example est versionné
+.env
+.env.*
+!.env.example
+*.pem
+*.key
