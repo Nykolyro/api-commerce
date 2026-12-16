@@ -4,14 +4,32 @@ API de gestion multi-commerces (Node.js, TypeScript, Hono).
 
 ## Démarrage
 
-Prérequis : Node.js 26.
+Prérequis : Node.js 26 et Docker.
 
 ```sh
 npm install
+cp .env.example .env   # puis renseigner JWT_SECRET
+docker compose up -d --wait
 npm run dev
 ```
 
-L'API répond sur `http://localhost:3000/health`. Le port se change avec la variable d'environnement `PORT`.
+`GET http://localhost:3000/health` répond `200` si l'API et la base fonctionnent, `503` si la base est indisponible.
+
+| Variable       | Obligatoire | Rôle                                                                   |
+| -------------- | ----------- | ---------------------------------------------------------------------- |
+| `MONGO_URI`    | oui         | connexion MongoDB, en replica set pour les transactions                |
+| `JWT_SECRET`   | oui         | signature des jetons (phase 3), 32 caractères minimum                  |
+| `PORT`         | non         | port de l'API, `3000` par défaut                                       |
+| `CORS_ORIGINS` | non         | origines web autorisées, séparées par des virgules ; aucune par défaut |
+| `NODE_ENV`     | non         | `development`, `test` ou `production`                                  |
+
+## Architecture
+
+- `src/core/` : technique transverse (configuration, base, erreurs, HTTP). N'importe jamais une feature.
+- `src/features/` : un dossier par fonctionnalité métier, importé uniquement par son `index.ts`. ESLint bloque les autres imports.
+- `src/features/index.ts` : le registre. Y ajouter une feature suffit à la monter sous `/api/v1/businesses/:businessId`.
+
+Toutes les erreurs ont la forme `{ "error": { "code": "STOCK_INSUFFICIENT", "message": "..." } }`.
 
 ## Contribuer
 

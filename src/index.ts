@@ -1,12 +1,32 @@
 import { serve } from "@hono/node-server";
-import { app } from "./app.js";
+import { createApp } from "./app.js";
+import { connectDatabase, disconnectDatabase } from "./core/config/db.js";
+import { loadEnv } from "./core/config/env.js";
 
-const port = Number(process.env.PORT ?? 3000);
+async function main() {
+  const env = loadEnv();
+  await connectDatabase(env.MONGO_URI);
 
-const server = serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`API démarrée sur le port ${info.port}`);
-});
+  const app = createApp({ corsOrigins: env.CORS_ORIGINS });
+  const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+    console.log(`API démarrée sur le port ${info.port}`);
+  });
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => server.close(() => process.exit(0)));
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      console.log(`${signal} reçu, arrêt en cours`);
+      server.close(async () => {
+        await disconnectDatabase();
+        process.exit(0);
+      });
+    });
+  }
 }
+
+main().catch((error: unknown) => {
+  console.error(
+    "Démarrage impossible :",
+    error instanceof Error ? error.message : error,
+  );
+  process.exit(1);
+});
