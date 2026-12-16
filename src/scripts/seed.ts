@@ -1,5 +1,9 @@
+import mongoose from "mongoose";
 import { connectDatabase, disconnectDatabase } from "../core/config/db.js";
 import { loadEnv } from "../core/config/env.js";
+import { BUSINESS_TYPES, getPreset } from "../features/business-types/index.js";
+import { createBusiness } from "../features/businesses/index.js";
+import { businessCreatedHooks, features } from "../features/index.js";
 
 const env = loadEnv();
 if (env.NODE_ENV === "production") {
@@ -7,6 +11,20 @@ if (env.NODE_ENV === "production") {
 }
 
 await connectDatabase(env.MONGO_URI);
-// Les commerces de démonstration seront ajoutés avec les modèles de la phase 2.
-console.log("Connexion réussie. Aucune donnée à insérer pour le moment.");
-await disconnectDatabase();
+try {
+  if (
+    (await mongoose.connection.collection("businesses").countDocuments()) > 0
+  ) {
+    console.log("La base contient déjà des commerces : rien n'a été ajouté.");
+  } else {
+    for (const type of BUSINESS_TYPES) {
+      const business = await createBusiness(
+        { type, name: `${getPreset(type).label} (démo)` },
+        businessCreatedHooks(features),
+      );
+      console.log(`${business.name} : ${business.id}`);
+    }
+  }
+} finally {
+  await disconnectDatabase();
+}

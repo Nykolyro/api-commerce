@@ -9,6 +9,10 @@ mongoose.connection.on("disconnected", () =>
 
 export async function connectDatabase(uri: string): Promise<void> {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+  // Crée collections et index avant la première requête : une transaction échouerait sinon.
+  await Promise.all(
+    Object.values(mongoose.models).map((model) => model.init()),
+  );
 }
 
 export async function disconnectDatabase(): Promise<void> {
