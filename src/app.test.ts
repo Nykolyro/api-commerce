@@ -1,16 +1,23 @@
 import { Hono } from "hono";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createApp } from "./app.js";
 import { isDatabaseReady } from "./core/config/db.js";
 import { AppError } from "./core/errors/app-error.js";
 import { validate } from "./core/http/validate.js";
 import type { AppEnv } from "./core/types/hono-env.js";
+import { apiClient } from "./testing/api.js";
+import { useDatabase } from "./testing/database.js";
 
-vi.mock("./core/config/db.js", () => ({ isDatabaseReady: vi.fn() }));
+vi.mock("./core/config/db.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./core/config/db.js")>()),
+  isDatabaseReady: vi.fn(),
+}));
+
+useDatabase();
 
 const router = new Hono<AppEnv>()
-  .get("/", (c) => c.json({ businessId: c.req.param("businessId" as never) }))
+  .get("/", (c) => c.json({ businessId: c.get("businessId") }))
   .post("/", validate("json", z.object({ quantity: z.number() })), (c) =>
     c.json(c.req.valid("json"), 201),
   )
@@ -25,7 +32,13 @@ const app = createApp({
   corsOrigins: ["https://front.test"],
   features: [{ path: "/demo", module: "stock", router }],
 });
-const base = "/api/v1/businesses/42/demo";
+let base: string;
+let businessId: string;
+
+beforeAll(async () => {
+  businessId = (await apiClient(app).createBusiness()).id;
+  base = `/api/v1/businesses/${businessId}/demo`;
+});
 
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -50,7 +63,7 @@ test("monte les features du registre sous le commerce", async () => {
   const response = await app.request(base);
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ businessId: "42" });
+  expect(await response.json()).toEqual({ businessId });
 });
 
 test("renvoie une AppError au format commun", async () => {

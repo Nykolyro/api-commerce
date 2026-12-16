@@ -5,9 +5,18 @@ import { secureHeaders } from "hono/secure-headers";
 import { isDatabaseReady } from "./core/config/db.js";
 import { errorHandler, notFoundHandler } from "./core/errors/error-handler.js";
 import { logger } from "./core/http/logger.js";
-import type { Feature } from "./core/types/feature.js";
 import type { AppEnv } from "./core/types/hono-env.js";
-import { features as registry } from "./features/index.js";
+import { businessTypesRoutes } from "./features/business-types/index.js";
+import {
+  createBusinessesRoutes,
+  loadBusiness,
+  requireModule,
+} from "./features/businesses/index.js";
+import type { Feature } from "./features/feature.js";
+import {
+  businessCreatedHooks,
+  features as registry,
+} from "./features/index.js";
 
 interface AppOptions {
   corsOrigins?: string[];
@@ -32,9 +41,18 @@ export function createApp({
     );
   });
 
-  // Phases 2 et 3 : brancher ici authenticate, loadBusiness et requireModule(feature.module).
+  app.route("/api/v1/business-types", businessTypesRoutes);
+  app.route(
+    "/api/v1/businesses",
+    createBusinessesRoutes(businessCreatedHooks(features)),
+  );
+
+  // Phase 3 : ajouter authenticate avant loadBusiness, et protéger aussi les routes ci-dessus.
   for (const feature of features) {
-    app.route(`/api/v1/businesses/:businessId${feature.path}`, feature.router);
+    const base = `/api/v1/businesses/:businessId${feature.path}`;
+    app.use(`${base}/*`, loadBusiness);
+    if (feature.module) app.use(`${base}/*`, requireModule(feature.module));
+    app.route(base, feature.router);
   }
 
   return app;
