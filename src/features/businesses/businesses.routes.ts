@@ -1,26 +1,26 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { validate } from "../../core/http/validate.js";
 import {
-  createBusinessSchema,
   updateBusinessSchema,
   updateModulesSchema,
 } from "./businesses.schemas.js";
-import {
-  createBusiness,
-  updateBusiness,
-  updateModules,
-  type BusinessCreatedHook,
-} from "./businesses.service.js";
+import { updateBusiness, updateModules } from "./businesses.service.js";
 import { loadBusiness, type BusinessEnv } from "./middlewares/load-business.js";
 
-export const createBusinessesRoutes = (hooks: BusinessCreatedHook[]) =>
+/**
+ * La création passe par l'inscription (feature auth), qui crée aussi le gérant.
+ * `manage` contrôle l'accès aux modifications ; il est fourni par l'application.
+ */
+export const createBusinessesRoutes = ({
+  manage,
+}: {
+  manage: MiddlewareHandler;
+}) =>
   new Hono<BusinessEnv>()
-    .post("/", validate("json", createBusinessSchema), async (c) =>
-      c.json(await createBusiness(c.req.valid("json"), hooks), 201),
-    )
     .get("/:businessId", loadBusiness, (c) => c.json(c.get("business")))
     .patch(
       "/:businessId",
+      manage,
       loadBusiness,
       validate("json", updateBusinessSchema),
       async (c) =>
@@ -28,6 +28,7 @@ export const createBusinessesRoutes = (hooks: BusinessCreatedHook[]) =>
     )
     .patch(
       "/:businessId/modules",
+      manage,
       loadBusiness,
       validate("json", updateModulesSchema),
       async (c) =>

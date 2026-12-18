@@ -1,12 +1,11 @@
 import { Hono } from "hono";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { createApp } from "./app.js";
 import { isDatabaseReady } from "./core/config/db.js";
 import { AppError } from "./core/errors/app-error.js";
 import { validate } from "./core/http/validate.js";
 import type { AppEnv } from "./core/types/hono-env.js";
-import { apiClient } from "./testing/api.js";
+import { apiClient, createTestApp } from "./testing/api.js";
 import { useDatabase } from "./testing/database.js";
 
 vi.mock("./core/config/db.js", async (importOriginal) => ({
@@ -28,16 +27,19 @@ const router = new Hono<AppEnv>()
     throw new Error("détail interne");
   });
 
-const app = createApp({
+const app = createTestApp({
   corsOrigins: ["https://front.test"],
   features: [{ path: "/demo", module: "stock", router }],
 });
 let base: string;
 let businessId: string;
+let auth: Record<string, string>;
 
 beforeAll(async () => {
-  businessId = (await apiClient(app).createBusiness()).id;
+  const owner = await apiClient(app).signup();
+  businessId = owner.businessId;
   base = `/api/v1/businesses/${businessId}/demo`;
+  auth = { Authorization: `Bearer ${owner.token}` };
 });
 
 beforeEach(() => {
@@ -60,14 +62,23 @@ test.each([
 );
 
 test("monte les features du registre sous le commerce", async () => {
-  const response = await app.request(base);
+  const response = await app.request(base, { headers: auth });
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ businessId });
 });
 
+test("exige un jeton d'accès sur les routes d'un commerce", async () => {
+  const response = await app.request(base);
+
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({
+    error: { code: "UNAUTHENTICATED" },
+  });
+});
+
 test("renvoie une AppError au format commun", async () => {
-  const response = await app.request(`${base}/conflict`);
+  const response = await app.request(`${base}/conflict`, { headers: auth });
 
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({
@@ -76,7 +87,7 @@ test("renvoie une AppError au format commun", async () => {
 });
 
 test("masque le détail des erreurs inattendues mais les journalise", async () => {
-  const response = await app.request(`${base}/crash`);
+  const response = await app.request(`${base}/crash`, { headers: auth });
 
   expect(response.status).toBe(500);
   expect(await response.text()).not.toContain("détail interne");
@@ -97,7 +108,7 @@ test.each([
 ])("valide le corps %s", async (body, status, code) => {
   const response = await app.request(base, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...auth, "Content-Type": "application/json" },
     body,
   });
 
@@ -108,16 +119,16 @@ test.each([
 
 test("n'autorise en CORS que les origines configurées", async () => {
   const origin = async (value: string) =>
-    (await app.request(base, { headers: { Origin: value } })).headers.get(
-      "Access-Control-Allow-Origin",
-    );
+    (
+      await app.request(base, { headers: { ...auth, Origin: value } })
+    ).headers.get("Access-Control-Allow-Origin");
 
   expect(await origin("https://front.test")).toBe("https://front.test");
   expect(await origin("https://autre.test")).toBeNull();
 });
 
 test("journalise la requête sans la query string", async () => {
-  await app.request(`${base}?search=dupont`);
+  await app.request(`${base}?search=dupont`, { headers: auth });
 
   const line = JSON.parse(vi.mocked(console.log).mock.lastCall?.[0] as string);
   expect(line).toMatchObject({ method: "GET", path: base, status: 200 });

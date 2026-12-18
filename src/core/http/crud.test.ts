@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import { model, Schema } from "mongoose";
 import { expect, test } from "vitest";
 import { z } from "zod";
@@ -6,7 +7,10 @@ import { errorHandler } from "../errors/error-handler.js";
 import type { AppEnv } from "../types/hono-env.js";
 import { crud } from "./crud.js";
 
+const allow = createMiddleware(async (_c, next) => next());
+
 const options = {
+  guards: { read: allow, write: allow },
   createSchema: z.strictObject({}),
   updateSchema: z.strictObject({}),
   sortableFields: ["name"],
