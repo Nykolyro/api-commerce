@@ -7,7 +7,10 @@ async function main() {
   const env = loadEnv();
   await connectDatabase(env.MONGO_URI);
 
-  const app = createApp({ corsOrigins: env.CORS_ORIGINS });
+  const app = createApp({
+    corsOrigins: env.CORS_ORIGINS,
+    jwtSecret: env.JWT_SECRET,
+  });
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     console.log(`API démarrée sur le port ${info.port}`);
   });

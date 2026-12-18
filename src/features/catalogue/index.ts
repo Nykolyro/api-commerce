@@ -3,6 +3,7 @@ import { currentBusinessId, listOwned } from "../../core/http/crud.js";
 import { paginationSchema } from "../../core/http/pagination.js";
 import { validate } from "../../core/http/validate.js";
 import type { AppEnv } from "../../core/types/hono-env.js";
+import { requirePermission } from "../access/index.js";
 import { getPreset } from "../business-types/index.js";
 import type { Feature } from "../feature.js";
 import { Category } from "./category.model.js";
@@ -13,6 +14,7 @@ export const categoriesFeature: Feature = {
   module: "catalogue",
   router: new Hono<AppEnv>().get(
     "/",
+    requirePermission("catalogue:read"),
     validate("query", paginationSchema(["name"], "name")),
     async (c) =>
       c.json(
