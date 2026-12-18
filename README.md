@@ -23,7 +23,7 @@ npm run dev
 | `CORS_ORIGINS` | non         | origines web autorisées, séparées par des virgules ; aucune par défaut |
 | `NODE_ENV`     | non         | `development`, `test` ou `production`                                  |
 
-`npm run seed` crée un commerce de démonstration par métier, uniquement si la base est vide, avec un gérant `gerant@<métier>.demo.test`. Le mot de passe, commun aux gérants de démonstration, est tiré au hasard et affiché une seule fois.
+`npm run seed` crée un commerce de démonstration par métier, uniquement si la base est vide, avec un gérant `gerant@<métier>.demo.test`. Leur mot de passe commun est celui de la variable `SEED_PASSWORD` (12 caractères minimum), que le script n'affiche pas.
 
 `npm test` lance sa propre base MongoDB temporaire. Le premier lancement télécharge MongoDB (environ 900 Mo sous Windows).
 

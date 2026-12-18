@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { connectDatabase, disconnectDatabase } from "../core/config/db.js";
 import { loadEnv } from "../core/config/env.js";
@@ -11,6 +10,14 @@ if (env.NODE_ENV === "production") {
   throw new Error("Le seed est interdit en production");
 }
 
+// Fourni par la personne qui lance le seed : le script n'affiche jamais de mot de passe.
+const password = process.env.SEED_PASSWORD ?? "";
+if (password.length < 12) {
+  throw new Error(
+    "Définir SEED_PASSWORD (12 caractères minimum) : mot de passe des gérants de démonstration",
+  );
+}
+
 await connectDatabase(env.MONGO_URI);
 try {
   if (
@@ -18,8 +25,6 @@ try {
   ) {
     console.log("La base contient déjà des commerces : rien n'a été ajouté.");
   } else {
-    // Mot de passe aléatoire commun aux gérants de démonstration, affiché une seule fois.
-    const password = randomBytes(12).toString("base64url");
     for (const type of BUSINESS_TYPES) {
       const { business, user } = await signup(
         {
@@ -35,7 +40,6 @@ try {
       );
       console.log(`${business.name} : ${business.id} — ${user.email}`);
     }
-    console.log(`Mot de passe des gérants de démonstration : ${password}`);
   }
 } finally {
   await disconnectDatabase();
